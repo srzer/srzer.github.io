@@ -1,5 +1,5 @@
 const CARROTS = [
-  {x:9*T,    y:7*T,   eaten:false},
+  {x:14*T,   y:15*T,   eaten:false},
   {x:25*T,   y:8*T,   eaten:false},
   {x:38*T,   y:21*T,  eaten:false},
   {x:6*T,    y:25*T,  eaten:false},
@@ -11,14 +11,14 @@ const CARROTS = [
 let carrotSpawnT = 360;
 
 const GRASS_PATCHES = [
-  {x:23*T,   y:10*T,  eaten:false, regrow:0},
+  {x:20*T,   y:10*T,  eaten:false, regrow:0},
   {x:30*T,   y:15*T,  eaten:false, regrow:0},
   {x:35*T,   y:18*T,  eaten:false, regrow:0},
-  {x:8*T,    y:23*T,  eaten:false, regrow:0},
+  {x:6*T,    y:23*T,  eaten:false, regrow:0},
   {x:14*T,   y:27*T,  eaten:false, regrow:0},
-  {x:26*T,   y:5*T,   eaten:false, regrow:0},
+  {x:29*T,   y:6*T,   eaten:false, regrow:0},
   {x:44*T,   y:28*T,  eaten:false, regrow:0},
-  {x:13*T,   y:17*T,  eaten:false, regrow:0},
+  {x:18*T,   y:17*T,  eaten:false, regrow:0},
 ];
 
 const FLOATS = [];
@@ -27,18 +27,18 @@ const POOPS = [];
 const EGGS = [];
 
 const CRITTERS = [
-  {type:'dog',     name:'小狗', coat:'brown', x:NESTS.dog.x+T,    y:NESTS.dog.y+T,    dir:1, dx:0.35,  dy:0,     timer:40,  talkT:20,  bubble:'', bubT:0, step:0, poopEvery:520},
+  {type:'dog',     name:'小狗', coat:'brown', x:9*T,              y:13*T,    dir:1, dx:0.35,  dy:0,     timer:40,  talkT:20,  bubble:'', bubT:0, step:0, poopEvery:520},
   {type:'dog',     name:'白狗', coat:'white', x:NESTS.dog.x+3*T,  y:NESTS.dog.y,      dir:0, dx:-0.32, dy:0,     timer:60,  talkT:50,  bubble:'', bubT:0, step:0},
-  {type:'cat',     name:'小猫',               x:NESTS.cat.x,      y:NESTS.cat.y,      dir:0, dx:-0.3,  dy:0.15,  timer:80,  talkT:55,  bubble:'', bubT:0, step:0, poopEvery:500},
+  {type:'cat',     name:'小猫',               x:20*T,             y:15*T,      dir:0, dx:-0.3,  dy:0.15,  timer:80,  talkT:55,  bubble:'', bubT:0, step:0, poopEvery:500},
   {type:'bee',     name:'蜜叽',               x:33*T,             y:4*T,              dir:1, dx:0.55,  dy:0.15,  timer:20,  talkT:35,  bubble:'', bubT:0, phase:0,   step:0},
   {type:'bee',     name:'小蜜蜂',             x:10*T,             y:29*T,             dir:1, dx:0.48,  dy:-0.08, timer:75,  talkT:90,  bubble:'', bubT:0, phase:1.7, step:0},
-  {type:'chicken', name:'小鸡',               x:NESTS.chicken.x,  y:NESTS.chicken.y,  dir:1, dx:0.28,  dy:0,     timer:110, talkT:75,  bubble:'', bubT:0, step:0, poopEvery:620, eggEvery:500},
-  {type:'chicken', name:'黑鸡', coat:'black', x:NESTS.chicken.x+2*T, y:NESTS.chicken.y, dir:0, dx:-0.26, dy:0,  timer:90,  talkT:120, bubble:'', bubT:0, step:0, poopEvery:660, eggEvery:540},
+  {type:'chicken', name:'小鸡',               x:6*T,              y:15*T,  dir:1, dx:0.28,  dy:0,     timer:110, talkT:75,  bubble:'', bubT:0, step:0, poopEvery:620, eggEvery:500},
+  {type:'chicken', name:'黑鸡', coat:'black', x:5*T,              y:16*T, dir:0, dx:-0.26, dy:0,  timer:90,  talkT:120, bubble:'', bubT:0, step:0, poopEvery:660, eggEvery:540},
 ];
 
 
 const P = {
-  x: 3*T, y: 3.5*T,
+  x: 16*T, y: 14*T,
   w: 21, h: 28,
   speed: 0.85,
   dir: 2, frame: 0, ft: 0, moving: false,
@@ -50,7 +50,7 @@ const P = {
 
 // ── NPC 羊 ───────────────────────────────────────────
 const SHEEP = [
-  {type:'sheep', x:5*T, y:3.5*T, dir:1, dx:0, dy:0,
+  {type:'sheep', x:18*T, y:14*T+9, dir:1, dx:0, dy:0,
    talkT:150, bubble:'', bubT:0, poopEvery:720, poopStep:0, step:0,
    rideMode:'', ridePhase:0, rideBubble:null,
    hasFloatie:false, hasCar:false, carMode:false,
@@ -73,7 +73,12 @@ let X_HIT=false;
 let Q_HIT=false;
 let TAB_HIT=false;
 document.addEventListener('keydown', e=>{
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
   const k=e.key.toLowerCase();
+  if(k==='escape' && !e.repeat) togglePause();
+  if(paused) return;
+  if(e.repeat) { e.preventDefault(); return; }
+  unlockSound();
   if(k===' ' && !KEYS[k]) SPACE_HIT=true;
   if(e.key==='Enter') SHEEP_ENTER_HIT=true;
   if(k==='x' && !KEYS[k]) X_HIT=true;

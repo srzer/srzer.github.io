@@ -9,8 +9,8 @@ function pointInRect(px,py,r){
   return px>=r.x && px<=r.x+r.w && py>=r.y && py<=r.y+r.h;
 }
 
-function decorativeSolidAt(wx,wy){
-  const rects=[];
+const sceneryBounds=(()=>{
+  const rects=[HOUSE];
 
   // 兔叽出生地小木桩围栏，底部中间留门。
   const sx=T, sy=T, sw=6*T, sh=5*T;
@@ -51,7 +51,11 @@ function decorativeSolidAt(wx,wy){
     rects.push({x:n.x+2, y:n.y+22, w:H3-4, h:H3-30});
   rects.push({x:SHOP.x+2, y:SHOP.y+22, w:H3-4, h:H3-30});
 
-  return rects.some(r=>pointInRect(wx,wy,r));
+  return rects;
+})();
+
+function decorativeSolidAt(wx,wy){
+  return sceneryBounds.some(r=>pointInRect(wx,wy,r));
 }
 
 // 水(2)不能走
@@ -155,7 +159,7 @@ function blockedByCritter(self, x, y){
   if(self.type==='bee' || self.mode==='seesaw') return false;
   const me=critterBody(self, x, y);
   for(const o of CRITTERS){
-    if(o===self || o.type==='bee' || o.mode==='seesaw') continue;
+    if(o===self || o.sheltered || o.type==='bee' || o.mode==='seesaw') continue;
     if(rectsOverlap(me, critterBody(o))) return true;
   }
   return false;
@@ -166,7 +170,7 @@ function blockedAt(c, x, y){ return (c.type==='dog'?critterSolidDog(x,y):critter
 function separateCritters(c){
   if(c.type==='bee' || c.mode==='seesaw') return;
   for(const o of CRITTERS){
-    if(o===c || o.type==='bee' || o.mode==='seesaw') continue;
+    if(o===c || o.sheltered || o.type==='bee' || o.mode==='seesaw') continue;
     if(!rectsOverlap(critterBody(c), critterBody(o))) continue;
     let ax=c.x-o.x, ay=c.y-o.y;
     if(Math.abs(ax)<0.01 && Math.abs(ay)<0.01){ ax=Math.random()-0.5; ay=Math.random()-0.5; }
@@ -251,9 +255,21 @@ function spawnRandomCarrot(){
     } else {
       CARROTS.push({x,y,eaten:false});
     }
-    addFloat(x+3,y+2,'新胡萝卜','#ffd28a');
     return true;
   }
   return false;
 }
 
+
+// 游乐设施的乘坐点可能位于碰撞体上方，下车或读档时就近落地。
+function findLanding(player){
+  const free=(x,y)=>player===P?canMove(x,y):canSheepMove(player,x,y);
+  if(free(player.x,player.y))return;
+  for(let r=4;r<=T*6;r+=4){
+    for(let i=0;i<16;i++){
+      const x=player.x+Math.sin(i*Math.PI/8)*r;
+      const y=player.y+Math.cos(i*Math.PI/8)*r;
+      if(free(x,y)){player.x=x;player.y=y;return;}
+    }
+  }
+}

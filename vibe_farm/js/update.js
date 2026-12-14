@@ -8,7 +8,6 @@ function createPoop(c){
   const line=c.type==='cat'?'埋起来':c.type==='sheep'?'咩粑粑':c.type==='rabbit'?'兔粑粑':'拉粑粑';
   if(c===P) setBubble(line, 90);
   else { c.bubble=line; c.bubT=100; }
-  addFloat(c.x+2,c.y-8,'留下了','#c99d58');
   if(c.type==='cat'){
     c.mode='buryPoop';
     c.buryT=180;
@@ -19,7 +18,6 @@ function createPoop(c){
 
 function createFullBellyPoop(){
   setBubble('好饱好饱', 150);
-  addFloat(P.x+2, P.y-12, '好饱！', '#ffd28a');
   const spacing=22;
   const cx=P.x+P.w/2-10;
   const cy=P.y+P.h-5;
@@ -41,7 +39,6 @@ function createEgg(c){
   c.eggStep=0;
   c.bubble='下蛋啦';
   c.bubT=100;
-  addFloat(c.x+2,c.y-8,'新鸡蛋','#fff2a0');
 }
 
 function nearestEdiblePoop(dog){
@@ -160,12 +157,13 @@ function updateCarrots(){
     if(rectsOverlap(pr,cr)){
       c.eaten=true;
       P.carrots++;
+      chime(660,830);
       P.chew=55;
       if(P.carrots%30===0){
         createFullBellyPoop();
       } else {
         setBubble('咔嚓！+1', 90);
-        addFloat(P.x+6, P.y-10, '+胡萝卜', '#ffd28a');
+        addFloat(P.x+6, P.y-10, '+1 Carrot', '#ffd28a');
       }
     }
   }
@@ -185,8 +183,9 @@ function updateEggs(){
     if(rectsOverlap(pr,er)){
       EGGS.splice(i,1);
       P.eggs++;
+      chime(550,880);
       setBubble('捡到鸡蛋！+1', 90);
-      addFloat(P.x+6, P.y-10, '+鸡蛋', '#fff2a0');
+      addFloat(P.x+6, P.y-10, '+1 Egg', '#fff2a0');
     }
   }
 }
@@ -197,7 +196,6 @@ function updateGrass(){
       g.regrow--;
       if(g.regrow===0){
         g.eaten=false;
-        addFloat(g.x+2, g.y+2, '新草', '#b7ff8a');
       }
     }
   }
@@ -251,6 +249,7 @@ function guideCritterHome(c){
 
 function updateCritters(){
   for(const c of CRITTERS){
+    if(seekShelter(c))continue;
     if(c.dirtyCd>0) c.dirtyCd--;
     if((c.rideCd||0)>0) c.rideCd--;
     if(c.mode==='buryPoop'){
@@ -349,7 +348,6 @@ function updateCritters(){
           c.timer=0;
           c.bubble='真好吃！';
           c.bubT=120;
-          addFloat(c.x+2,c.y-8,'吧唧','#ffd28a');
         }
       }
     } else if(c.mode==='goRide'){
@@ -379,7 +377,6 @@ function updateCritters(){
         c.mode=''; c.rideSpot=null;
         c.rideCd=280+(Math.random()*200|0);
         c.timer=0; c.bubble='真好玩！'; c.bubT=90;
-        addFloat(c.x+2,c.y-8,'开心','#ffe66b');
       }
     } else if(c.mode==='goFish'){
       const sp=c.fishSpot;
@@ -408,7 +405,7 @@ function updateCritters(){
         if(Math.random()<0.45){
           P.fish++;
           c.bubble='喵！钓到！'; c.bubT=110;
-          addFloat(c.x+2,c.y-10,'+🐟','#60d0ff');
+          addFloat(c.x+2,c.y-10,'+1 Fish','#60d0ff');
           c.dayFishCount=(c.dayFishCount||0)+1;
         } else {
           c.bubble='没钓到...'; c.bubT=70;
@@ -447,7 +444,7 @@ function updateCritters(){
         c.garden=null;
         c.timer=0;
         P.honey++;
-        addFloat(c.x,c.y,'+蜜 🍯','#ffe66b');
+        addFloat(c.x,c.y,'+1 Honey','#ffe66b');
       }
     } else if(c.timer<=0){
       c.timer=70+Math.random()*130|0;
@@ -602,6 +599,7 @@ function updateSeesaw(){
     if(guest.mode==='buryPoop' && guest.buryPoop) guest.buryPoop.burying=false;
     guest.targetPoop=null;
     guest.buryPoop=null;
+    guest.sheltered=false;guest.shelterTarget=null;
     guest.mode='seesaw';
     guest.playT=0;
     guest.bubble=''; guest.bubT=0;
@@ -662,8 +660,8 @@ function updateOctopus(){
 
   if(OCTOPUS.seated){
     const bob=Math.sin(tick*0.18)*2;
-    P.x=OCTOPUS.x+32;
-    P.y=OCTOPUS.y+10+bob;
+    P.x=OCTOPUS.x+32+Math.cos(OCTOPUS.angle)*26;
+    P.y=OCTOPUS.y+12+bob+Math.sin(OCTOPUS.angle)*13;
     P.dir=2;
     P.moving=false;
     if(OCTOPUS.active<=0 || SPACE_HIT){
@@ -682,7 +680,6 @@ function updateOctopus(){
     OCTOPUS.seated=true;
     OCTOPUS.active=600;
     OCTOPUS.angle=0;
-    addFloat(OCTOPUS.x+28,OCTOPUS.y+2,'转转转','#e2a1ff');
     setBubble('坐稳咯！',75);
   }
 }
@@ -697,7 +694,6 @@ function updateTrampoline(){
     P.y=TRAMPOLINE.y+18-hop;
     P.dir=2;
     P.moving=false;
-    if(tick%18===0) addFloat(P.x+6,P.y-4,'boing','#bfefff');
     if(TRAMPOLINE.active<=0 || SPACE_HIT){
       TRAMPOLINE.seated=false;
       TRAMPOLINE.cooldown=40;
@@ -707,7 +703,7 @@ function updateTrampoline(){
     }
     return;
   }
-  const near=dist(P.x+P.w/2,P.y+P.h,TRAMPOLINE.x+38,TRAMPOLINE.y+34)<42;
+  const near=dist(P.x+P.w/2,P.y+P.h,TRAMPOLINE.x+38,TRAMPOLINE.y+34)<50;
   if(near && SPACE_HIT && TRAMPOLINE.cooldown<=0){
     P.carMode=false;
     TRAMPOLINE.seated=true;
@@ -734,7 +730,6 @@ function updateBubbleRide(){
     P.y=b.y+8;
     P.dir=2;
     P.moving=false;
-    if(tick%16===0) addFloat(P.x+6,P.y-6,'泡','#d8f6ff');
     if(BUBBLE_RIDE.active<=0 || SPACE_HIT){
       BUBBLE_RIDE.seated=false;
       BUBBLE_RIDE.cooldown=50;
@@ -758,15 +753,15 @@ function buyFloatie(){
   P.eggs-=10; P.carrots-=10;
   P.hasFloatie=true;
   setBubble('买到游泳圈！', 110);
-  addFloat(P.x+6, P.y-10, '+游泳圈！', '#ffe060');
+  addFloat(P.x+6, P.y-10, '+Swim ring', '#ffe060');
   addFireworkEffect(P.x+P.w/2, P.y);
 }
 
 function buyFishRod(){
   P.eggs-=10; P.carrots-=10;
   P.fishRod=true;
-  setBubble('买到鱼竿！站水边按Space', 120);
-  addFloat(P.x+6, P.y-10, '+鱼竿！', '#90c840');
+  setBubble('买到鱼竿啦！', 120);
+  addFloat(P.x+6, P.y-10, '+Fishing rod', '#90c840');
   addFireworkEffect(P.x+P.w/2, P.y);
 }
 
@@ -783,7 +778,7 @@ function buyChicken(){
     x:cx, y:cy, dir:1, dx:0.26, dy:0, timer:90, talkT:70, bubble:'', bubT:0, step:0,
     poopEvery:600+(Math.random()*80|0), eggEvery:500+(Math.random()*80|0) });
   setBubble('新小鸡加入！', 110);
-  addFloat(P.x+6, P.y-10, '+小鸡！', '#ffd860');
+  addFloat(P.x+6, P.y-10, '+Chicken', '#ffd860');
   addFireworkEffect(P.x+P.w/2, P.y);
 }
 
@@ -795,7 +790,7 @@ function buyDog(){
     coat:patrol?'brown':'white', x:NESTS.dog.x+(ri(3)-1)*T*2, y:NESTS.dog.y+T,
     dir:1, dx:0.35, dy:0, timer:60, talkT:50, bubble:'', bubT:0, step:0, poopEvery:550 });
   setBubble(patrol?'新狗狗！夜间巡逻型':'新狗狗！普通型', 110);
-  addFloat(P.x+6, P.y-10, '+狗狗！', '#f0c878');
+  addFloat(P.x+6, P.y-10, '+Dog', '#f0c878');
   addFireworkEffect(P.x+P.w/2, P.y);
 }
 
@@ -806,15 +801,15 @@ function buyBee(){
     dir:1, dx:0.55, dy:0.15, timer:30, talkT:60,
     bubble:'', bubT:0, phase:Math.random()*3, step:0 });
   setBubble('新蜜蜂来啦！', 100);
-  addFloat(P.x+6, P.y-10, '+蜜蜂！', '#ffe060');
+  addFloat(P.x+6, P.y-10, '+Bee', '#ffe060');
   addFireworkEffect(P.x+P.w/2, P.y);
 }
 
 function buyCar(){
   P.eggs-=40; P.carrots-=20;
   P.hasCar=true;
-  setBubble('买到小车！按X开车！', 130);
-  addFloat(P.x+6, P.y-10, '+小车！', '#6a9aff');
+  setBubble('有车啦！', 130);
+  addFloat(P.x+6, P.y-10, '+Car', '#6a9aff');
   addFireworkEffect(P.x+P.w/2, P.y);
   addFireworkEffect(P.x+P.w/2-20, P.y-10);
   addFireworkEffect(P.x+P.w/2+20, P.y-10);
@@ -823,19 +818,19 @@ function buyCar(){
 function sellFish(){
   P.fish--; P.eggs+=5;
   setBubble('+5个蛋！', 80);
-  addFloat(P.x+6, P.y-10, '+5🥚', '#fff2a0');
+  addFloat(P.x+6, P.y-10, '+5 Eggs', '#fff2a0');
 }
 
 function sellHoney(){
   P.honey-=10; P.eggs+=1;
   setBubble('+1个蛋！', 80);
-  addFloat(P.x+6, P.y-10, '+1🥚', '#fff2a0');
+  addFloat(P.x+6, P.y-10, '+1 Egg', '#fff2a0');
 }
 
 // ── 商店菜单逻辑（兔叽，8 个选项）──────────────────────
 function updateShop(){
   const N=8;
-  const nearShop = dist(P.x+P.w/2, P.y+P.h, SHOP.x+61, SHOP.y+20) < 76;
+  const nearShop = isAtShop(P);
 
   if(Q_HIT && SHOP.open){ SHOP.open=false; return; }
 
@@ -865,7 +860,7 @@ function updateShop(){
         if(P.eggs>=10&&P.carrots>=5) buyBee();
         else setBubble('蛋x10+萝卜x5才够',100);
       } else if(c===5){
-        if(P.hasCar) setBubble('已有小车！按X开',80);
+        if(P.hasCar) setBubble('已有小车！',80);
         else if(P.eggs>=40&&P.carrots>=20) buyCar();
         else setBubble('蛋x40+萝卜x20才够',100);
       } else if(c===6){
@@ -879,7 +874,7 @@ function updateShop(){
     return;
   }
 
-  if(nearShop && SPACE_HIT && !FISH_MINI.active){
+  if(nearShop && SPACE_HIT && !SHOP.sheepOpen && !FISH_MINI.active){
     SHOP.open=true; SHOP.cursor=0; SHOP.navCd=12;
     setBubble('欢迎光临！',80);
   }
@@ -889,7 +884,7 @@ function updateShop(){
 function pushCrittersByMover(mx, my, mw, mh, strength){
   const cx=mx+mw/2, cy=my+mh/2;
   for(const c of CRITTERS){
-    if(c.type==='bee') continue;
+    if(c.type==='bee'||c.sheltered) continue;
     const ccx=c.x+11, ccy=c.y+14;
     const d=dist(cx,cy,ccx,ccy);
     if(d<32 && d>0.5){
@@ -969,7 +964,6 @@ function updateSheepPlayer(){
     const hop=Math.abs(Math.sin(s.ridePhase))*34;
     s.x=TRAMPOLINE.x+44; s.y=TRAMPOLINE.y+18-hop;
     TRAMPOLINE.active=35;
-    if(tick%18===0) addFloat(s.x+6,s.y-4,'boing','#bfefff');
     if(SHEEP_ENTER_HIT){
       s.rideMode=''; TRAMPOLINE.sheepSeated=false; TRAMPOLINE.cooldown=40;
       s.x=TRAMPOLINE.x+52; s.y=TRAMPOLINE.y+60;
@@ -980,7 +974,7 @@ function updateSheepPlayer(){
   // ── 八爪章鱼 ──
   if(s.rideMode==='octopus'){
     const bob=Math.sin(tick*0.18)*2;
-    s.x=OCTOPUS.x+18; s.y=OCTOPUS.y+40+bob;
+    s.x=OCTOPUS.x+31-Math.cos(OCTOPUS.angle)*26; s.y=OCTOPUS.y+21+bob-Math.sin(OCTOPUS.angle)*13;
     if(OCTOPUS.active<35) OCTOPUS.active=35;
     if(SHEEP_ENTER_HIT){
       s.rideMode=''; OCTOPUS.sheepSeated=false; OCTOPUS.cooldown=45;
@@ -997,7 +991,6 @@ function updateSheepPlayer(){
     b.x=Math.max(T,Math.min(b.x,WORLD_W-T)); b.y=Math.max(T,Math.min(b.y,WORLD_H-T));
     s.x=b.x+7; s.y=b.y+8;
     if(BUBBLE_RIDE.active<35) BUBBLE_RIDE.active=35;
-    if(tick%16===0) addFloat(s.x+6,s.y-6,'泡','#d8f6ff');
     if(SHEEP_ENTER_HIT){
       s.rideMode=''; BUBBLE_RIDE.sheepSeated=false; BUBBLE_RIDE.cooldown=50; s.rideBubble=null;
       s.bubble='啪！'; s.bubT=75;
@@ -1008,10 +1001,10 @@ function updateSheepPlayer(){
   // ── 移动 ──
   const sp = s.hasCar ? 0.7*3 : 0.7;
   const ox=s.x, oy=s.y;
-  if(KEYS['arrowleft'])  { if(canSheepMove(s,s.x-sp,s.y)) s.x-=sp; s.dir=0; }
-  if(KEYS['arrowright']) { if(canSheepMove(s,s.x+sp,s.y)) s.x+=sp; s.dir=1; }
-  if(KEYS['arrowup'])    { if(canSheepMove(s,s.x,s.y-sp)) s.y-=sp; }
-  if(KEYS['arrowdown'])  { if(canSheepMove(s,s.x,s.y+sp)) s.y+=sp; }
+  if(!SHOP.sheepOpen && KEYS['arrowleft'])  { if(canSheepMove(s,s.x-sp,s.y)) s.x-=sp; s.dir=0; }
+  if(!SHOP.sheepOpen && KEYS['arrowright']) { if(canSheepMove(s,s.x+sp,s.y)) s.x+=sp; s.dir=1; }
+  if(!SHOP.sheepOpen && KEYS['arrowup'])    { if(canSheepMove(s,s.x,s.y-sp)) s.y-=sp; }
+  if(!SHOP.sheepOpen && KEYS['arrowdown'])  { if(canSheepMove(s,s.x,s.y+sp)) s.y+=sp; }
   s.x=Math.max(T,Math.min(s.x,(COLS-1)*T-22));
   s.y=Math.max(T,Math.min(s.y,(ROWS-1)*T-18));
   trackPoopStep(s, dist(ox,oy,s.x,s.y));
@@ -1025,9 +1018,9 @@ function updateSheepPlayer(){
   }
 
   // ── 羊叽购物（Enter 开关菜单，W/S 选，Enter 买）──
-  const sheepNearShop = dist(s.x+11, s.y+10, SHOP.x+61, SHOP.y+20) < 76;
+  const sheepNearShop = isAtShop(s);
   const SN=8;
-  if(!SHOP.sheepOpen && sheepNearShop && SHEEP_ENTER_HIT){
+  if(!SHOP.open && !SHOP.sheepOpen && !FISH_MINI.active && sheepNearShop && SHEEP_ENTER_HIT){
     SHOP.sheepOpen=true; SHOP.sheepCursor=0; SHOP.navCd=12;
     s.bubble='咩！逛店！'; s.bubT=80; return;
   }
@@ -1165,8 +1158,8 @@ function updateFishMini(){
 
   if(m.catchMeter>=1){
     m.active=false; m.result='catch'; m.resultT=90;
-    if(m.who==='rabbit'){ P.fish++; setBubble('钓到了！🐟',90); addFloat(P.x+4,P.y-14,'+Fish!','#60d0ff'); }
-    else { const s=SHEEP[0]; s.fish++; s.bubble='咩！钓到！'; s.bubT=90; addFloat(s.x+4,s.y-14,'+Fish!','#60d0ff'); }
+    if(m.who==='rabbit'){ P.fish++; setBubble('钓到了！🐟',90); addFloat(P.x+4,P.y-14,'+1 Fish','#60d0ff'); }
+    else { const s=SHEEP[0]; s.fish++; s.bubble='咩！钓到！'; s.bubT=90; addFloat(s.x+4,s.y-14,'+1 Fish','#60d0ff'); }
   } else if(m.catchMeter<=0){
     m.active=false; m.result='fail'; m.resultT=60;
     if(m.who==='rabbit') setBubble('跑掉了...',70);
@@ -1174,3 +1167,5 @@ function updateFishMini(){
   }
 }
 
+
+function isAtShop(p){ return dist(p.x+11,p.y+14,SHOP.x+36,SHOP.y+46)<72; }

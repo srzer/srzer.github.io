@@ -5,7 +5,7 @@ function saveGame(){
   const extraDogs = CRITTERS.filter(c=>c.type==='dog').slice(2);
   const s = SHEEP[0];
   const save = {
-    seed:       _INIT_SEED,
+    version:2, seed:_INIT_SEED, tick, sx:s.x, sy:s.y, crops:crops.map(c=>c.ready),
     px: P.x,   py: P.y,  pdir: P.dir,
     carrots:    P.carrots, eggs: P.eggs, honey: P.honey,
     fish:       P.fish,    fishRod: P.fishRod,
@@ -23,10 +23,14 @@ function saveGame(){
   a.click();
   URL.revokeObjectURL(a.href);
   saveFlash = 120;
-  addFloat(P.x+4, P.y-14, 'Saved!', '#ffe060');
+  chime(660,880);
 }
 
 function applyLoadData(save){
+  tick=save.tick;
+  SHEEP[0].x=save.sx;
+  SHEEP[0].y=save.sy;
+  crops.forEach((c,i)=>c.ready=save.crops[i]);
   P.x = save.px  ?? P.x;
   P.y = save.py  ?? P.y;
   P.dir = save.pdir ?? 2;
@@ -87,9 +91,12 @@ function loadSaveFile(){
     reader.onload = ev => {
       try {
         // 编码为 base64 放入 URL hash，触发页面重载以还原地图种子
-        location.href = location.pathname + '#' + btoa(ev.target.result);
+        const data=JSON.parse(ev.target.result);
+        if(!validSave(data)) throw Error();
+        location.hash=btoa(JSON.stringify(data));
+        location.reload();
       } catch(err){
-        addFloat(P.x+4, P.y-14, 'Load failed!', '#ff6060');
+        setText('status','Invalid save file');
       }
     };
     reader.readAsText(file);
@@ -98,25 +105,35 @@ function loadSaveFile(){
 }
 
 // ── 主循环 ───────────────────────────────────────────
-let tick=0;
+let tick=DAY_CYCLE*3/8;
 
-function updateCamera(){
-  const tx = P.x + P.w/2 - VW/2;
-  const ty = P.y + P.h/2 - VH/2;
-  cam.x += (tx - cam.x) * 0.12;
-  cam.y += (ty - cam.y) * 0.12;
-  cam.x = Math.max(0, Math.min(cam.x, WORLD_W - VW));
-  cam.y = Math.max(0, Math.min(cam.y, WORLD_H - VH));
+// 两人走散时，逐渐扩大取景范围。界面保持原尺寸。
+function updateCamera(snap=false){
+  const s=SHEEP[0], follow=snap?1:.12;
+  const zoom=Math.min(1,VW/Math.min(WORLD_W,Math.abs(P.x-s.x)+166),
+                         VH/Math.min(WORLD_H,Math.abs(P.y-s.y)+168));
+  cam.zoom+=(zoom-cam.zoom)*follow;
+  if(Math.abs(cam.zoom-zoom)<.001)cam.zoom=zoom;
+  cam.w=VW/cam.zoom;cam.h=VH/cam.zoom;
+  function axis(a,b,span,size){
+    if(span>=size)return (size-span)/2;
+    const shift=Math.max(0,Math.abs(a-b)-span*.28);
+    const target=a+Math.sign(b-a)*Math.min(Math.abs(b-a)/2,shift);
+    return Math.max(0,Math.min(target-span/2,size-span));
+  }
+  cam.x+=(axis(P.x+10,s.x+11,cam.w,WORLD_W)-cam.x)*follow;
+  cam.y+=(axis(P.y+14,s.y+10,cam.h,WORLD_H)-cam.y)*follow;
 }
 
 function update(){
-  tick++;
+  if(!RACE.active) tick++;
   checkRacePortal();
   if(RACE.active){
     updateRace();
     SPACE_HIT=false; SHEEP_ENTER_HIT=false; X_HIT=false; Q_HIT=false; TAB_HIT=false;
     return;
   }
+  updateWeather();
   updateCamera();
   updateCarrots();
   updateEggs();
@@ -125,17 +142,22 @@ function update(){
   updateEffects();
   updateCritters();
   updateBirds();
+  const riding=[SEESAW,OCTOPUS,TRAMPOLINE,BUBBLE_RIDE];
+  const seated=riding.some(ride=>ride.seated),sheepRiding=SHEEP[0].rideMode;
   updateSeesaw();
   updateOctopus();
   updateTrampoline();
   updateBubbleRide();
   updateShop();
+  if(!SHOP.open && !SHOP.sheepOpen && !FISH_MINI.active){
+    if(SPACE_HIT) harvest(P);
+    if(SHEEP_ENTER_HIT) harvest(SHEEP[0]);
+  }
 
   // X 键切换开/关车
   if(X_HIT && P.hasCar && !SEESAW.seated && !OCTOPUS.seated && !TRAMPOLINE.seated && !BUBBLE_RIDE.seated){
     P.carMode=!P.carMode;
     setBubble(P.carMode?'发动！呜呜呜！':'停车了~', 80);
-    addFloat(P.x+6, P.y-12, P.carMode?'VROOM!':'停车', P.carMode?'#6a9aff':'#cccccc');
   }
 
   let dx=0, dy=0;
@@ -173,6 +195,8 @@ function update(){
   else { P.frame=0; }
   updateHeadEffect();
   updateSheepPlayer();
+  if(seated&&!riding.some(ride=>ride.seated)) findLanding(P);
+  if(sheepRiding&&!SHEEP[0].rideMode) findLanding(SHEEP[0]);
   // 玩家/羊推开动物（开车时推力更大）
   if(P.moving) pushCrittersByMover(P.x, P.y, P.w, P.h, P.carMode?18:4);
   const _s=SHEEP[0];
@@ -180,7 +204,8 @@ function update(){
     pushCrittersByMover(_s.x, _s.y, 22, 18, _s.hasCar?14:3);
 
   if(tick%200===0 && Math.random()<0.45){
-    bubble=BUBBLES[Math.random()*BUBBLES.length|0];
+    const lines=weather.rain?['下雨啦！','听，雨声~']:weather.snow?['下雪啦！','好白呀']:BUBBLES;
+    bubble=lines[Math.random()*lines.length|0];
     bubT=100;
   }
   if(bubT>0) bubT--;
@@ -216,12 +241,34 @@ function update(){
       tries++;
     }
   }
-  cam.x=Math.max(0,Math.min(P.x+P.w/2-VW/2, WORLD_W-VW));
-  cam.y=Math.max(0,Math.min(P.y+P.h/2-VH/2, WORLD_H-VH));
+
 })();
 
 initBirds();
-if(_HASH_SAVE) applyLoadData(_HASH_SAVE);
+if(_HASH_SAVE){
+  applyLoadData(_HASH_SAVE);
+  findLanding(P);
+  findLanding(SHEEP[0]);
+}
+updateCamera(true);
+updateWeather();
 
-function loop(){ update(); draw(); requestAnimationFrame(loop); }
-loop();
+// 物理、道具冷却与昼夜周期均以每秒 60 步运行。
+let previous=performance.now(),elapsed=0;
+function loop(now){
+  elapsed+=Math.min(100,now-previous);
+  previous=now;
+  if(!paused){
+    while(elapsed>=1000/60){ update(); elapsed-=1000/60; }
+    draw();
+  }else elapsed=0;
+  requestAnimationFrame(loop);
+}
+prepareFarm().then(()=>{
+  el('loading').hidden=true;
+  previous=performance.now();
+  requestAnimationFrame(loop);
+}).catch(error=>{
+  setText('loading','Load failed. Refresh to retry.');
+  console.error(error);
+});

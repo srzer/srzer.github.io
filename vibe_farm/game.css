@@ -1,0 +1,70 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+:root {--brown:#4b291e;--tan:#ffdfa0;--rim:#a65a30;--gap:clamp(12px,1.6vw,28px);--btn:48px;color:var(--brown);font:bold 16px 'PingFang SC','Microsoft Yahei',sans-serif}
+body {margin:0;overflow:hidden;background:#233932;user-select:none}
+main,#farmUI,#shade {position:fixed;inset:0}
+main {display:grid;place-items:center}
+canvas {image-rendering:pixelated;display:block}
+#c {width:auto;height:auto;min-width:100%;min-height:100%;max-width:100%;max-height:100%;object-fit:contain}
+#track {position:absolute;inset:0;width:100%;height:100%;image-rendering:auto;pointer-events:none}
+#farmUI {pointer-events:none}
+header,footer,nav {display:flex;position:absolute;gap:12px}
+header {inset:0}
+nav {left:calc(var(--gap) + 100px);top:var(--gap)}
+.panel,button,.inventory span {
+  display:flex;align-items:center;justify-content:center;
+  background:#ffc873;color:#53270e;border:2px solid #6e321a;
+  box-shadow:inset 0 2px #ffe097,inset 0 -3px #e99845,0 0 0 2px #ed9338,0 0 0 4px #7b3515,0 0 0 5px #451e13,0 5px 0 4px #331b195c;
+}
+button {cursor:pointer;pointer-events:auto;font:inherit;gap:4px;height:40px;padding:0 7px}
+button:hover {background:#ffe299;transform:translateY(-1px)}
+button:active {transform:translateY(2px)}
+button:disabled {opacity:.55;cursor:default}
+nav button {width:40px;padding:0}
+i canvas {width:26px;height:26px}
+#raceBtn {position:absolute;top:var(--gap);left:var(--gap);width:87px}
+.clock {position:absolute;right:var(--gap);top:var(--gap);gap:12px;padding:7px 14px 8px 7px}
+.clock i canvas {width:50px;height:50px}
+.clock strong {display:block;font-size:16px;border-bottom:2px solid #bd662f;text-align:center}
+#time {text-align:center;font:bold 22px/1.1 monospace;letter-spacing:1px;padding-top:3px}
+.inventory {position:absolute;bottom:var(--gap);left:50%;transform:translateX(-50%);padding:4px;gap:3px;background:#ba5a28}
+.inventory.up {top:var(--gap);bottom:auto}
+.inventory span {position:relative;box-shadow:inset 2px 3px #da873f,inset -2px -2px #ffdf91;border-color:#8b431d;width:58px;height:54px;background:#ffd084}
+.inventory span canvas {width:40px;height:40px;margin:-4px 6px 0 0}
+.inventory b {position:absolute;bottom:0;right:2px;font:900 16px monospace;color:white;-webkit-text-stroke:3px #582614;paint-order:stroke fill}
+.shopping .inventory,.shopping footer {display:none}
+footer {bottom:var(--gap);left:var(--gap);right:var(--gap);justify-content:space-between}
+footer div {color:#fff6d6;text-shadow:1px 2px #402416,-1px -1px #402416,1px -1px #402416,-1px 1px #402416;display:flex;align-items:center;gap:7px;font-size:14px}
+footer b {font-size:16px}
+kbd {padding:2px 5px;color:#573622;background:#ffdb8f;border:2px solid #652f18;box-shadow:inset 0 -2px #d28940;text-shadow:none;font:bold 14px monospace}
+#shade {display:grid;place-items:center;background:#231b2e96}
+article.panel {width:min(428px,95vw);padding:24px 30px;display:block;max-height:95vh;overflow:auto}
+h2 {margin:0;text-align:center;font-size:28px;text-shadow:0 2px #fff1b5}
+#guide {margin:16px 0;line-height:1.75;font-size:15px}
+#guide p {margin:.5em 0;font-size:14px}
+.controls {display:grid;grid-template-columns:1.2fr 1fr 1fr;text-align:center}
+.controls span:nth-child(3n+1) {text-align:left}
+.controls span:nth-child(-n+3) {border-bottom:2px solid #bd662f;color:#793817}
+.actions {display:flex;flex-wrap:wrap;gap:16px}
+.actions button {flex:1;white-space:nowrap}
+#resumeBtn {flex-basis:100%}
+output {display:block;text-align:center;font-size:14px;margin-top:10px}
+@media(max-width:940px){
+  footer {display:none}
+  .inventory.up {top:100px}
+}
+@media(max-width:590px){
+  .clock {padding:4px 6px;gap:4px}
+  .clock i canvas {width:32px;height:32px}
+  .clock strong,#time {font-size:14px}
+  .inventory span {width:44px;height:42px}
+  .inventory span canvas {width:30px;height:30px}
+  #raceBtn {width:45px;font-size:0;gap:0}
+  nav {left:calc(var(--gap) + 58px)}
+}
+.racing #c {z-index:1;pointer-events:none;object-fit:fill}
+.racing nav {z-index:2;left:auto;right:var(--gap)}
+.racing #shade {z-index:3}
+.racing nav button {width:34px;height:34px;min-height:0}
+.racing #c {image-rendering:auto}
+#loading {position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:#293e31;color:#ffdc90}

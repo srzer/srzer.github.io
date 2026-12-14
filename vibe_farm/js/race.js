@@ -1,18 +1,18 @@
-// ── 赛车小游戏 v2 ──────────────────────────────────────
+// ── 山谷拉力赛 ──────────────────────────────────────
 // 🐰 WASD: W加速  S刹车  A/D变道  Space=Boost
 // 🐑 方向键: ↑加速  ↓刹车  ←/→变道  Enter=Boost
-// 不按键自动巡航；道路有弯道（扫描线渲染）
+// 不按键自动巡航；道路有弯道
 
 const TRACK_W   = 220;
 const TRACK_LEN = 10400;
-const HALF_W    = VW / 2;
+let HALF_W    = VW / 2;
 const CRUISE_SPD = 1.8;
 const MAX_SPD    = 3.0;
 const BOOST_SPD  = 4.8;
 
 const RACE = {
   active:false, state:'idle', cdT:180, endT:0, winner:0,
-  trackSegs:[],   // [{len, curve}]  curve=px/unit 横向偏移率
+  time:0, frame:0, pads:[],
 
   // x=道路中心偏移(-TRACK_W/2~TRACK_W/2), y=沿赛道距离
   r:{ x:-30, y:80, speed:0, steerX:0, boost:0, boostCd:0, stunT:0, finished:false },
@@ -23,40 +23,18 @@ const RACE = {
 };
 
 // ── 赛道生成 ─────────────────────────────────────────────
-function genTrackSegs(){
-  const segs=[];
-  let total=0;
-  segs.push({len:400,curve:0}); total+=400;
-  while(total < TRACK_LEN-500){
-    const c=(Math.random()-0.5)*0.28;
-    const clen=220+Math.random()*420|0;
-    segs.push({len:clen,curve:c}); total+=clen;
-    if(Math.random()<0.55){
-      const slen=120+Math.random()*200|0;
-      segs.push({len:slen,curve:0}); total+=slen;
-    }
-  }
-  segs.push({len:TRACK_LEN-total,curve:0});
-  return segs;
-}
-
+// 道路、车辆与镜头共用同一条三维中心线。前后保留直道。
 function getTrackCurveAt(y){
-  let offset=0, rem=Math.max(0,y);
-  for(const seg of RACE.trackSegs){
-    if(rem<=0) break;
-    const take=Math.min(rem,seg.len);
-    offset+=seg.curve*take; rem-=take;
-  }
-  return offset;
+  const d=Math.max(0,Math.min(y-360,9600));
+  const a=d*Math.PI/1200;
+  return RACE.direction*(RACE.bend*(1-Math.cos(a))+RACE.turn*(1-Math.cos(2*a))
+    +RACE.sweep*(1-Math.cos(.75*a)));
 }
-
+function roadSlope(y){
+  return (getTrackCurveAt(y+5)-getTrackCurveAt(y-5))/10;
+}
 function getInstantCurve(y){
-  let rem=Math.max(0,y);
-  for(const seg of RACE.trackSegs){
-    if(rem<=seg.len) return seg.curve;
-    rem-=seg.len;
-  }
-  return 0;
+  return (roadSlope(y+75)-roadSlope(y-75))*.55;
 }
 
 // ── 入口触发 ─────────────────────────────────────────────
@@ -69,23 +47,37 @@ function checkRacePortal(){
 
 function startRace(){
   RACE.active=true; RACE.state='countdown'; RACE.cdT=180; RACE.winner=0; RACE.endT=0;
-  RACE.trackSegs=genTrackSegs();
+  RACE.direction=Math.random()<.5?1:-1;
+  RACE.bend=160+Math.random()*68;
+  RACE.turn=51+Math.random()*24;
+  RACE.sweep=(Math.random()-.5)*190;
+  RACE.time=RACE.frame=0;
+  RACE.r.drift=RACE.s.drift=0;
+  RACE.pads=Array.from({length:10},(_,i)=>({y:860+i*960,x:(i%3-1)*52}));
+  el('farmUI').hidden=true;
+  document.body.classList.add('racing');
   const r=RACE.r; r.x=-30; r.y=80; r.speed=0; r.steerX=0; r.boost=0; r.boostCd=0; r.stunT=0; r.finished=false;
   const s=RACE.s; s.x= 30; s.y=80; s.speed=0; s.steerX=0; s.boost=0; s.boostCd=0; s.stunT=0; s.finished=false;
   RACE.obstacles=[]; RACE.crossers=[]; RACE.sparks=[]; RACE.impacts=[];
   RACE.shake=0; RACE.spawnT=120; RACE._carColCd=0;
   genObstacles();
+  mountCircuit();
+  chime(420);
 }
 
 function endRace(){
   RACE.active=false; RACE.state='idle';
-  P.x=RACE_PORTAL.x-T; P.y=RACE_PORTAL.y+T; P.carMode=false;
-  SHEEP[0].x=RACE_PORTAL.x+T; SHEEP[0].y=RACE_PORTAL.y+T;
+  clearInput();
+  el('farmUI').hidden=false;
+  el('track').hidden=true;
+  document.body.classList.remove('racing');
+  fitFarm();
 }
 
 function genObstacles(){
   RACE.obstacles.length=0;
-  for(let y=600;y<TRACK_LEN-300;y+=60+Math.random()*90|0){
+  for(let y=600;y<TRACK_LEN-300;y+=210+Math.random()*165|0){
+    if(RACE.pads.some(p=>Math.abs(p.y-y)<150))continue;
     const x=(Math.random()-0.5)*(TRACK_W-50);
     RACE.obstacles.push({x,y,hit:false,
       type:Math.random()<0.45?'cone':Math.random()<0.5?'stone':'bale'});
@@ -94,10 +86,24 @@ function genObstacles(){
 
 // ── 主更新 ───────────────────────────────────────────────
 function updateRace(){
-  if(RACE.state==='countdown'){ if(--RACE.cdT<=0) RACE.state='racing'; return; }
+  RACE.frame++;
+  if(RACE.state==='countdown'){
+    RACE.cdT--;
+    if(!RACE.cdT){ RACE.state='racing'; chime(880,1100); }
+    else if(RACE.cdT%60===0) chime(420);
+    return;
+  }
   if(RACE.state==='finished'){  if(--RACE.endT<=0) endRace(); return; }
+  RACE.time++;
+  for(const o of RACE.obstacles) if(o.hit>0)o.hit--;
   updateRacer(RACE.r,'r');
   updateRacer(RACE.s,'s');
+  if(RACE.r.finished||RACE.s.finished){
+    RACE.winner=RACE.r.y>=RACE.s.y?1:2;
+    RACE.state='finished';RACE.endT=280;
+    chime(523,659,784,1046);
+    return;
+  }
   checkCarCarCollision();
   spawnCrossers();
   updateCrossers();
@@ -115,24 +121,30 @@ function updateRacer(r,who){
   if(r.boostCd>0) r.boostCd--;
   if(r.boost>0)   r.boost--;
   if(doBoost&&r.boostCd===0&&RACE.state==='racing'){
+    chime(420,630,840);
     r.boost=100; r.boostCd=320;
     if(isR) SPACE_HIT=false; else SHEEP_ENTER_HIT=false;
   }
   if(r.stunT>0) r.stunT--;
 
-  const topSpd = r.stunT>0 ? 0.5 : (r.boost>0 ? BOOST_SPD : MAX_SPD);
-  const cruise  = r.stunT>0 ? 0   : CRUISE_SPD;
+  const steer=Number(!!goRight)-Number(!!goLeft);
+  if(brake && steer && r.speed>1.25 && !r.stunT){
+    r.drift=Math.min(60,r.drift+1);
+  }else{
+    if(r.drift>=18 && !r.stunT){ r.boost=Math.max(36,r.boost);chime(720,930); }
+    r.drift=0;
+  }
+  for(const pad of RACE.pads){
+    if(Math.abs(pad.x-r.x)<23&&Math.abs(pad.y-r.y)<25&&!r.stunT&&r.boost<42){
+      if(!r.boost)chime(690,980);
+      r.boost=42;
+    }
+  }
 
-  // 速度：W加速，S刹车，否则滑向巡航速
-  if(accel)      r.speed=Math.min(topSpd, r.speed+0.13);
-  else if(brake) r.speed=Math.max(0,      r.speed-0.26);
-  else           r.speed+=(cruise-r.speed)*0.022;
-
-  // 变道横向速度
-  const maxSteer=2.6*Math.min(1,r.speed/1.8);
-  if(goLeft)  r.steerX=Math.max(-maxSteer, r.steerX-0.24);
-  if(goRight) r.steerX=Math.min( maxSteer, r.steerX+0.24);
-  else        r.steerX*=0.82;
+  const target=r.stunT ? .5 : r.drift ? 2 : brake ? 0 : r.boost ? BOOST_SPD : accel ? MAX_SPD : CRUISE_SPD;
+  r.speed+=Math.max(-.22,Math.min(.115,(target-r.speed)*.13));
+  const maxSteer=(r.drift?2.5:1.95)*Math.min(1,r.speed/1.8);
+  r.steerX+=(steer*maxSteer-r.steerX)*(r.drift ? .1 : .18);
 
   // 前进
   r.y+=r.speed;
@@ -151,22 +163,22 @@ function updateRacer(r,who){
     const pen=r.x-edge; r.x=edge;
     r.steerX=Math.min(0,r.steerX*-0.35);
     r.speed=Math.max(0.2,r.speed*(pen>5?0.70:0.88));
-    if(pen>5){ r.stunT=Math.max(r.stunT,20); raceImpact(r.x,r.y,pen,'💥 WALL!'); }
+    if(pen>1.6&&!r.stunT){ r.stunT=Math.max(r.stunT,20); raceImpact(r.x,r.y,pen,'💥 WALL!'); }
   }
   if(r.x<-edge){
     const pen=-edge-r.x; r.x=-edge;
     r.steerX=Math.max(0,r.steerX*-0.35);
     r.speed=Math.max(0.2,r.speed*(pen>5?0.70:0.88));
-    if(pen>5){ r.stunT=Math.max(r.stunT,20); raceImpact(r.x,r.y,pen,'💥 WALL!'); }
+    if(pen>1.6&&!r.stunT){ r.stunT=Math.max(r.stunT,20); raceImpact(r.x,r.y,pen,'💥 WALL!'); }
   }
 
   // 障碍物
   for(const obs of RACE.obstacles){
     if(Math.abs(obs.x-r.x)<18&&Math.abs(obs.y-r.y)<22&&!obs.hit){
-      obs.hit=true;
+      obs.hit=96;
       r.speed=Math.max(0.3,r.speed*0.30); r.stunT=70; r.boost=0; r.steerX*=-0.5;
       raceImpact(r.x,r.y,r.speed,obs.type==='stone'?'💥 CRASH!':'💥 BANG!');
-      setTimeout(()=>{ obs.hit=false; },600);
+
     }
   }
 
@@ -182,7 +194,7 @@ function updateRacer(r,who){
   // 终点
   if(!r.finished&&r.y>=TRACK_LEN){
     r.finished=true; r.speed=0;
-    if(RACE.winner===0){ RACE.winner=isR?1:2; RACE.state='finished'; RACE.endT=280; }
+
   }
 }
 
@@ -207,6 +219,7 @@ function checkCarCarCollision(){
 
 // ── 碰撞特效 ─────────────────────────────────────────────
 function raceImpact(x,y,force,text){
+  chime(105,65);
   const count=8+Math.min(14,force*3|0);
   const cols=['#ffee00','#ff9900','#ffffff','#ff4400','#ffcc44'];
   for(let i=0;i<count;i++){
@@ -234,7 +247,7 @@ function updateImpacts(){
 function spawnCrossers(){
   if(--RACE.spawnT>0) return;
   RACE.spawnT=80+Math.random()*100|0;
-  const ahead=Math.min(RACE.r.y,RACE.s.y);
+  const ahead=Math.random()<.5?RACE.r.y:RACE.s.y;
   const spawnY=ahead+VH*0.6+Math.random()*200;
   if(spawnY>TRACK_LEN-120) return;
   const fromLeft=Math.random()<0.5;
@@ -257,6 +270,8 @@ function updateCrossers(){
 
 // ── 绘制 ─────────────────────────────────────────────────
 function drawRace(){
+  if(!el('track').hidden){ drawCircuit();return; }
+  HALF_W=VW/2;
   ctx.fillStyle='#111'; ctx.fillRect(0,0,VW,VH);
 
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,HALF_W,VH); ctx.clip();
@@ -331,8 +346,13 @@ function drawHalf(xOff,self,other,isRabbit){
     ctx.fillText(`${d}m`,sx-TRACK_W/2+4,sy-3);
   }
 
+  for(const pad of RACE.pads){
+    const [x,y]=r2s(pad.x,pad.y);
+    px(x-21,y-20,42,40,'#22c5c2');px(x-15,y-8,30,5,'#faffbe');
+  }
   // 障碍物
   for(const obs of RACE.obstacles){
+    if(obs.hit)continue;
     const [sx,sy]=r2s(obs.x,obs.y);
     if(sy<-40||sy>VH+40) continue;
     drawObstacle(sx,sy,obs.type);
@@ -441,10 +461,10 @@ function drawRaceCar(cx,cy,isRabbit,stunT,boost){
   ctx.fillStyle='#ffe060'; ctx.fillRect(cx-9,cy-4,22,4);
 
   if(stunT>0){
-    if(tick%6<3){ ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.fillRect(cx-11,cy-19,24,36); }
+    if(RACE.frame%6<3){ ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.fillRect(cx-11,cy-19,24,36); }
     ctx.font='11px sans-serif'; ctx.textAlign='center';
     for(let i=0;i<3;i++){
-      const a=(tick*0.25+i*2.1);
+      const a=(RACE.frame*0.25+i*2.1);
       ctx.fillStyle=['#ffee00','#ff8800','#fff'][i];
       ctx.fillText(['★','✦','✸'][i],cx+Math.cos(a)*18,cy-20+Math.sin(a)*8);
     }
@@ -452,7 +472,7 @@ function drawRaceCar(cx,cy,isRabbit,stunT,boost){
   }
 
   if(boost>0){
-    const f=Math.sin(tick*0.4)*2|0;
+    const f=Math.sin(RACE.frame*0.4)*2|0;
     ctx.fillStyle='#ff9900'; ctx.fillRect(cx-5,cy+14+f,12,8);
     ctx.fillStyle='#ffee00'; ctx.fillRect(cx-3,cy+15+f,8,5);
     ctx.fillStyle='#fff';    ctx.fillRect(cx-1,cy+16+f,4,3);
@@ -507,7 +527,7 @@ function drawBoostIndicator(x,y,r){
   ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(x,y,W,H);
   if(r.boost>0){
     ctx.fillStyle='#ffcc00'; ctx.fillRect(x,y,W*(r.boost/100)|0,H);
-    if(tick%12<6){ ctx.fillStyle='#fff'; ctx.font='7px Courier New'; ctx.fillText('BOOST!',x+18,y+H-1); }
+    if(RACE.frame%12<6){ ctx.fillStyle='#fff'; ctx.font='7px Courier New'; ctx.fillText('BOOST!',x+18,y+H-1); }
   } else {
     const frac=1-Math.min(1,r.boostCd/320);
     ctx.fillStyle=frac>=1?'#40d0ff':'#2860a0'; ctx.fillRect(x,y,W*frac|0,H);
@@ -539,8 +559,8 @@ function drawRaceHUD(){
     ctx.fillStyle=n>0?'#ffee00':'#40ff80'; ctx.fillText(txt,VW/2,VH/2+50);
     if(RACE.cdT>100){
       ctx.font='10px Courier New'; ctx.fillStyle='rgba(255,255,220,0.85)';
-      ctx.fillText('🐰 WASD  W加速  S刹车  A/D变道  Space=Boost',VW/4,VH-30);
-      ctx.fillText('🐑 方向键  ↑加速  ↓刹车  ←/→变道  Enter=Boost',VW*3/4,VH-30);
+      ctx.fillText('WASD · Space to boost',VW/4,VH-30);
+      ctx.fillText('Arrows · Enter to boost',VW*3/4,VH-30);
     }
   }
   if(RACE.state==='finished'){
@@ -554,27 +574,4 @@ function drawRaceHUD(){
     ctx.globalAlpha=1;
   }
   ctx.textAlign='left';
-}
-
-// ── 主地图入口建筑 ────────────────────────────────────────
-function drawRacePortal(){
-  const x=RACE_PORTAL.x,y=RACE_PORTAL.y,r=RACE_PORTAL.r;
-  const pulse=1+Math.sin(tick*0.08)*0.12;
-  ctx.save();
-  const grd=ctx.createRadialGradient(x,y,8,x,y,r*pulse);
-  grd.addColorStop(0,'rgba(255,220,0,0.30)');
-  grd.addColorStop(1,'rgba(255,160,0,0)');
-  ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(x,y,r*pulse,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle='rgba(255,200,0,0.70)'; ctx.lineWidth=2; ctx.setLineDash([8,8]);
-  ctx.beginPath(); ctx.arc(x,y,r*0.85,0,Math.PI*2); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.font='26px sans-serif'; ctx.textAlign='center';
-  ctx.fillText('🏁',x,y+9);
-  ctx.font='bold 8px Courier New'; ctx.fillStyle='#ffe060';
-  ctx.fillText('RACE',x,y+24);
-  ctx.restore(); ctx.textAlign='left';
-  const rabIn=dist(P.x+P.w/2,P.y+P.h/2,x,y)<r;
-  const shpIn=dist(SHEEP[0].x+11,SHEEP[0].y+9,x,y)<r;
-  if(rabIn&&shpIn) drawBubble(x,y-r-6,'Space! RACE!');
-  else if(rabIn||shpIn) drawBubble(x,y-r-6,'需要两人进入');
 }
