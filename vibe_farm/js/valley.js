@@ -173,24 +173,25 @@ function makeGround(){
   }
 }
 
-const landscape=new Image(), animals=new Image(),fair=new Image();
-fair.src="art/fair.png";
-landscape.src='art/valley.png';animals.src='art/sprites.png';
+const landscape=document.getElementById('landscapeArt');
+const animals=document.getElementById('animalArt');
+const fair=document.getElementById('fairArt');
+const seasonalArt=document.getElementById('seasonArt');
 const valleyRects=[
-  [0,26,444,370],[455,50,386,346],[860,48,390,356],
-  [0,410,445,447],[458,410,350,448],[834,428,420,430],
-  [22,914,406,306],[448,890,352,338],[863,877,363,350]
+  [2,2,174,143],[180,2,96,86],[280,2,98,88],
+  [2,149,112,120],[118,149,82,120],[204,149,112,120],
+  [2,273,40,28],[46,273,81,74],[131,273,80,75]
 ];
 const spriteRects=[
-  [74,12,182,307],[388,12,184,307],[687,12,190,307],[941,46,292,271],
-  [6,347,291,273],[320,347,299,273],[635,347,304,273],[954,343,270,278],
-  [12,635,290,289],[327,649,297,262],[627,638,300,270],[949,635,300,277],
-  [11,938,300,310],[317,932,301,316],[645,953,266,295],[972,994,242,254]
+  [2,2,25,40],[31,2,25,40],[60,2,25,40],[89,2,32,29],
+  [2,46,26,24],[32,46,26,24],[62,46,26,24],[92,46,25,26],
+  [2,76,19,22],[25,76,24,21],[53,76,24,21],[81,76,26,24],
+  [2,104,61,61],[67,104,58,59],[129,104,25,28],[158,104,24,24]
 ];
 const fairRects=[
-  [19,5,397,413],[420,92,414,312],[853,35,390,381],
-  [10,562,420,190],[463,471,330,300],[834,511,416,238],
-  [5,921,435,250],[518,906,231,214],[870,798,318,452]
+  [2,2,79,80],[85,2,74,51],[163,2,56,55],
+  [2,86,74,32],[80,86,35,32],[119,86,32,22],
+  [2,122,60,28],[66,122,25,22],[95,122,41,60]
 ];
 // 负编号引用场景图集，0–15 为动物与作物，16–24 为游乐场。
 const spriteCache=new Map();
@@ -297,6 +298,12 @@ function updateGround(){
   groundSeason=weather.season;
 }
 async function prepareFarm(){
-  await Promise.all([landscape.decode(),animals.decode(),fair.decode(),seasonalArt.decode()]);
+  const sheets=[landscape,animals,fair,seasonalArt];
+  let loaded=0;
+  await Promise.all(sheets.map(async sheet=>{
+    await sheet.decode();
+    loaded++;
+    if(!bootFailed) setText('loadStatus', 'Loading '+loaded+'/'+sheets.length);
+  }));
   updateGround();
 }

@@ -265,10 +265,20 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 prepareFarm().then(()=>{
+  if(bootFailed) return;
+  draw();
+  clearTimeout(retryTimer);
+  window.removeEventListener('error',loadFailed,true);
   el('loading').hidden=true;
   previous=performance.now();
   requestAnimationFrame(loop);
+
+  // Keep the 3D engine off the farm's startup path.
+  const engine=document.createElement('script');
+  engine.src='vendor/three.min.js';
+  engine.onload=()=>{ if(RACE.active) mountCircuit(); };
+  document.head.append(engine);
 }).catch(error=>{
-  setText('loading','Load failed. Refresh to retry.');
+  loadFailed();
   console.error(error);
 });

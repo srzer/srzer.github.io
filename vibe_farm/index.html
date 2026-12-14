@@ -5,11 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Vibe Farm</title>
   <link rel="icon" href="data:,">
-  <link rel="preload" as="image" href="art/valley.png">
-  <link rel="preload" as="image" href="art/seasons.png">
-  <link rel="preload" as="image" href="art/sprites.png">
-  <link rel="preload" as="image" href="art/fair.png">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=2">
 </head>
 <body>
 <main>
@@ -51,20 +47,41 @@
       <output id="status"></output>
     </article>
   </section>
-  <div id="loading" role="status">Loading…</div>
+  <div id="loading">
+    <span role="status" id="loadStatus">Loading…</span>
+    <button id="retry" hidden>Retry</button>
+  </div>
+  <div hidden>
+    <img id="landscapeArt" alt="" src="art/valley.webp">
+    <img id="seasonArt" alt="" src="art/seasons.webp">
+    <img id="animalArt" alt="" src="art/sprites.webp">
+    <img id="fairArt" alt="" src="art/fair.webp">
+  </div>
 </main>
-<script src="js/config.js"></script>
-<script src="js/map.js"></script>
-<script src="js/entities.js"></script>
-<script src="js/physics.js"></script>
-<script src="js/draw.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/valley.js"></script>
-<script src="js/update.js"></script>
-<script src="js/race.js"></script>
-<script defer src="vendor/three.min.js"></script>
-<script src="js/circuit.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
+<script>
+  // Keep retry available even if a game script never arrives.
+  const retryButton = document.getElementById('retry');
+  let bootFailed = false;
+  retryButton.onclick = () => location.reload();
+  const retryTimer = setTimeout(() => retryButton.hidden = false, 15000);
+  function loadFailed() {
+    bootFailed = true;
+    document.getElementById('loadStatus').textContent = 'Load failed';
+    retryButton.hidden = false;
+  }
+  window.addEventListener('error', loadFailed, true);
+</script>
+<script defer src="js/config.js?v=2"></script>
+<script defer src="js/map.js?v=2"></script>
+<script defer src="js/entities.js?v=2"></script>
+<script defer src="js/physics.js?v=2"></script>
+<script defer src="js/draw.js?v=2"></script>
+<script defer src="js/weather.js?v=2"></script>
+<script defer src="js/valley.js?v=2"></script>
+<script defer src="js/update.js?v=2"></script>
+<script defer src="js/race.js?v=2"></script>
+<script defer src="js/circuit.js?v=2"></script>
+<script defer src="js/ui.js?v=2"></script>
+<script defer src="js/main.js?v=2"></script>
 </body>
 </html>

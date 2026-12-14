@@ -73,7 +73,7 @@ let X_HIT=false;
 let Q_HIT=false;
 let TAB_HIT=false;
 document.addEventListener('keydown', e=>{
-  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  if(!document.getElementById('loading').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   const k=e.key.toLowerCase();
   if(k==='escape' && !e.repeat) togglePause();
   if(paused) return;

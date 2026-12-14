@@ -67,4 +67,4 @@ output {display:block;text-align:center;font-size:14px;margin-top:10px}
 .racing #shade {z-index:3}
 .racing nav button {width:34px;height:34px;min-height:0}
 .racing #c {image-rendering:auto}
-#loading {position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:#293e31;color:#ffdc90}
+#loading {align-content:center;gap:18px;position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:#293e31;color:#ffdc90}
